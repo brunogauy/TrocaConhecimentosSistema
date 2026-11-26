@@ -1,147 +1,76 @@
 package br.com.mvc.dao;
 
-import br.com.mvc.model.Habilidade;
 import br.com.mvc.model.Troca;
-import br.com.mvc.model.Usuario;
+import com.google.gson.JsonObject;
+import com.google.gson.reflect.TypeToken;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
+import java.lang.reflect.Type;
 import java.util.List;
 
 /**
- * DAO = Data Access Object (acesso ao banco)
- *
- * Somente SQL e conversao ResultSet -> {@link Troca}.
- * Quem decide "quando" chamar cada metodo e o Service / Controller.
+ * Acesso as trocas pela API.
  */
-public class TrocaDAO extends MysqlDAO {
+public class TrocaDAO extends ApiDAO {
 
-    private static final String SELECT_BASE =
-            "SELECT t.id, t.usuario_oferecendo_id, t.usuario_interessado_id, t.habilidade_id, "
-                    + "uo.nome AS oferecendo_nome, ui.nome AS interessado_nome, h.nome AS habilidade_nome "
-                    + "FROM trocas t "
-                    + "INNER JOIN usuarios uo ON uo.id = t.usuario_oferecendo_id "
-                    + "INNER JOIN usuarios ui ON ui.id = t.usuario_interessado_id "
-                    + "INNER JOIN habilidades h ON h.id = t.habilidade_id ";
-
-    public TrocaDAO() {
-        super();
-    }
+    private static final String CAMINHO = "/trocas";
+    private static final Type TIPO_LISTA = new TypeToken<List<Troca>>() {
+    }.getType();
 
     public List<Troca> listarTodos() {
-        String sql = SELECT_BASE + "ORDER BY t.id";
-        List<Troca> lista = new ArrayList<>();
-        try (ResultSet rs = super.executar(sql)) {
-            while (rs.next()) {
-                lista.add(this.mapear(rs));
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao listar trocas.", e);
-        }
-        return lista;
+        return super.get(CAMINHO, TIPO_LISTA);
     }
 
     public Troca buscarPorId(Long id) {
-        String sql = SELECT_BASE + "WHERE t.id = ?";
-        try (ResultSet rs = super.executar(sql, id)) {
-            if (rs.next()) {
-                return this.mapear(rs);
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao buscar troca por id.", e);
-        }
-        return null;
+        return super.get(CAMINHO, id, Troca.class);
     }
 
     public void inserir(Troca troca) {
-        String sql =
-                "INSERT INTO trocas (usuario_oferecendo_id, usuario_interessado_id, habilidade_id) "
-                        + "VALUES (?, ?, ?)";
-        try {
-            super.executarUpdate(
-                    sql,
-                    troca.getUsuarioOferecendoId(),
-                    troca.getUsuarioInteressadoId(),
-                    troca.getHabilidadeId());
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao inserir troca.", e);
-        }
+        super.post(CAMINHO, this.montarCorpo(troca));
     }
 
     public void alterar(Troca troca) {
-        String sql =
-                "UPDATE trocas SET usuario_oferecendo_id = ?, usuario_interessado_id = ?, habilidade_id = ? "
-                        + "WHERE id = ?";
-        try {
-            super.executarUpdate(
-                    sql,
-                    troca.getUsuarioOferecendoId(),
-                    troca.getUsuarioInteressadoId(),
-                    troca.getHabilidadeId(),
-                    troca.getId());
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao alterar troca.", e);
-        }
+        super.put(CAMINHO + "/" + troca.getId(), this.montarCorpo(troca));
     }
 
     public void deletar(Long id) {
-        String sql = "DELETE FROM trocas WHERE id = ?";
-        try {
-            super.executarUpdate(sql, id);
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao deletar troca.", e);
-        }
+        super.delete(CAMINHO + "/" + id);
     }
 
+    /**
+     * Conta as trocas em que o usuario oferece ou tem interesse.
+     */
     public long contarPorUsuarioId(Long usuarioId) {
-        String sql =
-                "SELECT COUNT(*) FROM trocas "
-                        + "WHERE usuario_oferecendo_id = ? OR usuario_interessado_id = ?";
-        try (ResultSet rs = super.executar(sql, usuarioId, usuarioId)) {
-            if (rs.next()) {
-                return rs.getLong(1);
+        long total = 0;
+        for (Troca troca : this.listarTodos()) {
+            if (usuarioId.equals(troca.getUsuarioOferecendoId())
+                    || usuarioId.equals(troca.getUsuarioInteressadoId())) {
+                total++;
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao contar trocas por usuario.", e);
         }
-        return 0;
+        return total;
     }
 
+    /**
+     * Conta as trocas da habilidade.
+     */
     public long contarPorHabilidadeId(Long habilidadeId) {
-        String sql = "SELECT COUNT(*) FROM trocas WHERE habilidade_id = ?";
-        try (ResultSet rs = super.executar(sql, habilidadeId)) {
-            if (rs.next()) {
-                return rs.getLong(1);
+        long total = 0;
+        for (Troca troca : this.listarTodos()) {
+            if (habilidadeId.equals(troca.getHabilidadeId())) {
+                total++;
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao contar trocas por habilidade.", e);
         }
-        return 0;
+        return total;
     }
 
-    private Troca mapear(ResultSet rs) throws SQLException {
-        Troca troca = new Troca();
-        troca.setId(rs.getLong("id"));
-        troca.setUsuarioOferecendoId(rs.getLong("usuario_oferecendo_id"));
-        troca.setUsuarioInteressadoId(rs.getLong("usuario_interessado_id"));
-        troca.setHabilidadeId(rs.getLong("habilidade_id"));
-
-        Usuario oferecendo = new Usuario();
-        oferecendo.setId(rs.getLong("usuario_oferecendo_id"));
-        oferecendo.setNome(rs.getString("oferecendo_nome"));
-        troca.setUsuarioOferecendo(oferecendo);
-
-        Usuario interessado = new Usuario();
-        interessado.setId(rs.getLong("usuario_interessado_id"));
-        interessado.setNome(rs.getString("interessado_nome"));
-        troca.setUsuarioInteressado(interessado);
-
-        Habilidade habilidade = new Habilidade();
-        habilidade.setId(rs.getLong("habilidade_id"));
-        habilidade.setNome(rs.getString("habilidade_nome"));
-        troca.setHabilidade(habilidade);
-
-        return troca;
+    /**
+     * Monta o JSON de envio somente com os ids da troca.
+     */
+    private JsonObject montarCorpo(Troca troca) {
+        JsonObject corpo = new JsonObject();
+        corpo.addProperty("usuarioOferecendoId", troca.getUsuarioOferecendoId());
+        corpo.addProperty("usuarioInteressadoId", troca.getUsuarioInteressadoId());
+        corpo.addProperty("habilidadeId", troca.getHabilidadeId());
+        return corpo;
     }
 }

@@ -1,92 +1,49 @@
 package br.com.mvc.dao;
 
 import br.com.mvc.model.Habilidade;
+import com.google.gson.reflect.TypeToken;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
+import java.lang.reflect.Type;
 import java.util.List;
 
 /**
- * DAO = Data Access Object (acesso ao banco)
- *
- * Somente SQL e conversao ResultSet -> {@link Habilidade}.
- * Quem decide "quando" chamar cada metodo e o Service / Controller.
+ * Acesso as habilidades pela API.
  */
-public class HabilidadeDAO extends MysqlDAO {
+public class HabilidadeDAO extends ApiDAO {
 
-    public HabilidadeDAO() {
-        super();
-    }
+    private static final String CAMINHO = "/habilidades";
+    private static final Type TIPO_LISTA = new TypeToken<List<Habilidade>>() {
+    }.getType();
 
     public List<Habilidade> listarTodos() {
-        String sql = "SELECT id, nome FROM habilidades ORDER BY id";
-        List<Habilidade> lista = new ArrayList<>();
-        try (ResultSet rs = super.executar(sql)) {
-            while (rs.next()) {
-                lista.add(this.mapear(rs));
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao listar habilidades.", e);
-        }
-        return lista;
+        return super.get(CAMINHO, TIPO_LISTA);
     }
 
     public Habilidade buscarPorId(Long id) {
-        String sql = "SELECT id, nome FROM habilidades WHERE id = ?";
-        try (ResultSet rs = super.executar(sql, id)) {
-            if (rs.next()) {
-                return this.mapear(rs);
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao buscar habilidade por id.", e);
-        }
-        return null;
+        return super.get(CAMINHO, id, Habilidade.class);
     }
 
+    /**
+     * Procura o nome na lista, sem diferenciar maiusculas e minusculas.
+     */
     public Habilidade buscarPorNome(String nome) {
-        String sql = "SELECT id, nome FROM habilidades WHERE nome = ?";
-        try (ResultSet rs = super.executar(sql, nome)) {
-            if (rs.next()) {
-                return this.mapear(rs);
+        for (Habilidade habilidade : this.listarTodos()) {
+            if (habilidade.getNome().equalsIgnoreCase(nome)) {
+                return habilidade;
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao buscar habilidade por nome.", e);
         }
         return null;
     }
 
     public void inserir(Habilidade habilidade) {
-        String sql = "INSERT INTO habilidades (nome) VALUES (?)";
-        try {
-            super.executarUpdate(sql, habilidade.getNome());
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao inserir habilidade.", e);
-        }
+        super.post(CAMINHO, habilidade);
     }
 
     public void alterar(Habilidade habilidade) {
-        String sql = "UPDATE habilidades SET nome = ? WHERE id = ?";
-        try {
-            super.executarUpdate(sql, habilidade.getNome(), habilidade.getId());
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao alterar habilidade.", e);
-        }
+        super.put(CAMINHO + "/" + habilidade.getId(), habilidade);
     }
 
     public void deletar(Long id) {
-        String sql = "DELETE FROM habilidades WHERE id = ?";
-        try {
-            super.executarUpdate(sql, id);
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao deletar habilidade.", e);
-        }
-    }
-
-    private Habilidade mapear(ResultSet rs) throws SQLException {
-        Habilidade habilidade = new Habilidade();
-        habilidade.setId(rs.getLong("id"));
-        habilidade.setNome(rs.getString("nome"));
-        return habilidade;
+        super.delete(CAMINHO + "/" + id);
     }
 }

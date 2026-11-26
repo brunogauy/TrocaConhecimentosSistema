@@ -1,93 +1,49 @@
 package br.com.mvc.dao;
 
 import br.com.mvc.model.Usuario;
+import com.google.gson.reflect.TypeToken;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
+import java.lang.reflect.Type;
 import java.util.List;
 
 /**
- * DAO = Data Access Object (acesso ao banco)
- *
- * Somente SQL e conversao ResultSet -> {@link Usuario}.
- * Quem decide "quando" chamar cada metodo e o Service / Controller.
+ * Acesso aos usuarios pela API.
  */
-public class UsuarioDAO extends MysqlDAO {
+public class UsuarioDAO extends ApiDAO {
 
-    public UsuarioDAO() {
-        super();
-    }
+    private static final String CAMINHO = "/usuarios";
+    private static final Type TIPO_LISTA = new TypeToken<List<Usuario>>() {
+    }.getType();
 
     public List<Usuario> listarTodos() {
-        String sql = "SELECT id, nome, email FROM usuarios ORDER BY id";
-        List<Usuario> lista = new ArrayList<>();
-        try (ResultSet rs = super.executar(sql)) {
-            while (rs.next()) {
-                lista.add(this.mapear(rs));
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao listar usuarios.", e);
-        }
-        return lista;
+        return super.get(CAMINHO, TIPO_LISTA);
     }
 
     public Usuario buscarPorId(Long id) {
-        String sql = "SELECT id, nome, email FROM usuarios WHERE id = ?";
-        try (ResultSet rs = super.executar(sql, id)) {
-            if (rs.next()) {
-                return this.mapear(rs);
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao buscar por id.", e);
-        }
-        return null;
+        return super.get(CAMINHO, id, Usuario.class);
     }
 
+    /**
+     * Procura o email na lista, sem diferenciar maiusculas e minusculas.
+     */
     public Usuario buscarPorEmail(String email) {
-        String sql = "SELECT id, nome, email FROM usuarios WHERE email = ?";
-        try (ResultSet rs = super.executar(sql, email)) {
-            if (rs.next()) {
-                return this.mapear(rs);
+        for (Usuario usuario : this.listarTodos()) {
+            if (usuario.getEmail().equalsIgnoreCase(email)) {
+                return usuario;
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao buscar por email.", e);
         }
         return null;
     }
 
     public void inserir(Usuario usuario) {
-        String sql = "INSERT INTO usuarios (nome, email) VALUES (?, ?)";
-        try {
-            super.executarUpdate(sql, usuario.getNome(), usuario.getEmail());
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao inserir.", e);
-        }
+        super.post(CAMINHO, usuario);
     }
 
     public void alterar(Usuario usuario) {
-        String sql = "UPDATE usuarios SET nome = ?, email = ? WHERE id = ?";
-        try {
-            super.executarUpdate(sql, usuario.getNome(), usuario.getEmail(), usuario.getId());
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao alterar.", e);
-        }
+        super.put(CAMINHO + "/" + usuario.getId(), usuario);
     }
 
     public void deletar(Long id) {
-        String sql = "DELETE FROM usuarios WHERE id = ?";
-        try {
-            super.executarUpdate(sql, id);
-        } catch (SQLException e) {
-            throw new RuntimeException("Erro ao deletar.", e);
-        }
-    }
-
-    private Usuario mapear(ResultSet rs) throws SQLException {
-        Usuario usuario = new Usuario();
-        usuario.setId(rs.getLong("id"));
-        usuario.setNome(rs.getString("nome"));
-        usuario.setEmail(rs.getString("email"));
-        return usuario;
+        super.delete(CAMINHO + "/" + id);
     }
 }
