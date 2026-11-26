@@ -32,22 +32,25 @@ A API faz o CRUD das três entidades e responde sempre em JSON. As regras de neg
 
 **Pré-requisitos:** JDK 21, Maven e Docker.
 
+A API sobe pelo `docker-compose.yml` da raiz do repositório, junto com o MySQL e o mvc. Os comandos abaixo são executados na raiz.
+
 1. Clone o repositório:
    ```
-   git clone https://github.com/brunogauy/TrocaDeConhecimentosAPI.git
-   cd TrocaDeConhecimentosAPI
+   git clone https://github.com/brunogauy/TrocaConhecimentosSistema.git
+   cd TrocaConhecimentosSistema
    ```
 
-2. Gere o `.war`. O arquivo é criado em `deploy/ROOT.war`:
+2. Gere os arquivos `.war`. O da API é criado em `api/deploy/ROOT.war`:
    ```
-   mvn clean package
+   mvn -f api/pom.xml clean package
+   mvn -f mvc/pom.xml clean package
    ```
 
-3. Suba o MySQL e o Tomcat:
+3. Suba os containers:
    ```
    docker compose up -d
    ```
-   O MySQL roda o `init.sql` na primeira vez, criando as tabelas e os dados de teste. O Tomcat publica o `ROOT.war` na raiz.
+   O MySQL roda o `api/init.sql` na primeira vez, criando as tabelas e os dados de teste. O Tomcat da API publica o `ROOT.war` na raiz.
 
 4. A URL base da API é:
    ```
@@ -55,7 +58,7 @@ A API faz o CRUD das três entidades e responde sempre em JSON. As regras de neg
    ```
    Teste rápido: `curl http://localhost:8080/api/habilidades`
 
-Depois de alterar o código, rode `mvn clean package` de novo e reinicie o Tomcat com `docker compose restart tomcat`.
+Depois de alterar o código, rode `mvn -f api/pom.xml clean package` de novo e reinicie a API com `docker compose restart api`.
 
 Para parar os containers: `docker compose down`. Para apagar também o banco e recriar os dados de teste: `docker compose down -v`.
 

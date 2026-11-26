@@ -11,7 +11,7 @@ import java.util.List;
  * SERVICE de Troca — regras de negocio ficam aqui.
  *
  * Controller so chama estes metodos e decide a view.
- * DAO so executa SQL.
+ * DAO so acessa a API.
  */
 public class TrocaService {
 

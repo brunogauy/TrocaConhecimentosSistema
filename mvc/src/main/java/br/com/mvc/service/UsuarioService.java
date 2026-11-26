@@ -10,7 +10,7 @@ import java.util.List;
  * SERVICE de Usuario — regras de negocio ficam aqui.
  *
  * Controller so chama estes metodos e decide a view.
- * DAO so executa SQL.
+ * DAO so acessa a API.
  */
 public class UsuarioService {
 
