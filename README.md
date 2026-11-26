@@ -1,5 +1,9 @@
 # Troca de Conhecimentos
 
+## Integrante
+- Bruno Gauy Ramos – RA: 5161403
+
+## Sobre o projeto
 Sistema que funciona como um mural de trocas: cada pessoa se cadastra, as habilidades são registradas e as trocas ligam quem oferece uma habilidade a quem tem interesse nela.
 
 - **Usuário**: quem participa do sistema, com nome e e-mail.

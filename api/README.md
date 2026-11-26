@@ -78,32 +78,36 @@ Tabelas criadas pelo `init.sql`:
 - **trocas**: `id`, `usuario_oferecendo_id`, `usuario_interessado_id`, `habilidade_id` (chaves estrangeiras para `usuarios` e `habilidades`)
 
 ## Estrutura de pastas
+A API fica na pasta `api/` do repositório, e o `docker-compose.yml` fica na raiz.
+
 ```
-TrocaDeConhecimentosAPI/
+TrocaConhecimentosSistema/
 ├── docker-compose.yml
-├── init.sql
-├── pom.xml
-└── src/main/java/br/com/api/
-    ├── config/
-    │   └── MysqlSingleton.java
-    ├── controller/
-    │   ├── BaseServlet.java
-    │   ├── HabilidadeServlet.java
-    │   ├── TrocaServlet.java
-    │   └── UsuarioServlet.java
-    ├── dao/
-    │   ├── HabilidadeDAO.java
-    │   ├── MysqlDAO.java
-    │   ├── TrocaDAO.java
-    │   └── UsuarioDAO.java
-    ├── model/
-    │   ├── Habilidade.java
-    │   ├── Troca.java
-    │   └── Usuario.java
-    └── service/
-        ├── HabilidadeService.java
-        ├── TrocaService.java
-        └── UsuarioService.java
+└── api/
+    ├── README.md
+    ├── init.sql
+    ├── pom.xml
+    └── src/main/java/br/com/api/
+        ├── config/
+        │   └── MysqlSingleton.java
+        ├── controller/
+        │   ├── BaseServlet.java
+        │   ├── HabilidadeServlet.java
+        │   ├── TrocaServlet.java
+        │   └── UsuarioServlet.java
+        ├── dao/
+        │   ├── HabilidadeDAO.java
+        │   ├── MysqlDAO.java
+        │   ├── TrocaDAO.java
+        │   └── UsuarioDAO.java
+        ├── model/
+        │   ├── Habilidade.java
+        │   ├── Troca.java
+        │   └── Usuario.java
+        └── service/
+            ├── HabilidadeService.java
+            ├── TrocaService.java
+            └── UsuarioService.java
 ```
 
 ## Camadas
