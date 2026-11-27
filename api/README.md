@@ -22,6 +22,7 @@ A API faz o CRUD das três entidades e responde sempre em JSON. As regras de neg
 - Java 21
 - Jakarta Servlet API 6.0 (`@WebServlet`)
 - Gson 2.11 (conversão entre objeto Java e JSON)
+- java-jwt 4.4.0 da Auth0 (token de autenticação)
 - JDBC com MySQL Connector/J 8.4
 - MySQL 8.4
 - Apache Tomcat 10.1
@@ -56,7 +57,7 @@ A API sobe pelo `docker-compose.yml` da raiz do repositório, junto com o MySQL 
    ```
    http://localhost:8080/api
    ```
-   Teste rápido: `curl http://localhost:8080/api/habilidades`
+   Todas as rotas, menos `/api/login`, exigem token. Veja a seção [Autenticação](#autenticação).
 
 Depois de alterar o código, rode `mvn -f api/pom.xml clean package` de novo e reinicie a API com `docker compose restart api`.
 
@@ -93,6 +94,7 @@ TrocaConhecimentosSistema/
         ├── controller/
         │   ├── BaseServlet.java
         │   ├── HabilidadeServlet.java
+        │   ├── LoginServlet.java
         │   ├── TrocaServlet.java
         │   └── UsuarioServlet.java
         ├── dao/
@@ -100,26 +102,80 @@ TrocaConhecimentosSistema/
         │   ├── MysqlDAO.java
         │   ├── TrocaDAO.java
         │   └── UsuarioDAO.java
+        ├── filter/
+        │   └── AutenticacaoFilter.java
         ├── model/
         │   ├── Habilidade.java
+        │   ├── Login.java
         │   ├── Troca.java
         │   └── Usuario.java
         └── service/
             ├── HabilidadeService.java
+            ├── LoginService.java
+            ├── TokenService.java
             ├── TrocaService.java
             └── UsuarioService.java
 ```
 
 ## Camadas
-A requisição passa pelas camadas nesta ordem: **Controller → Service → DAO → banco**. O Model é usado por todas as camadas.
+A requisição passa pelas camadas nesta ordem: **Filter → Controller → Service → DAO → banco**. O Model é usado por todas as camadas.
 
 | Camada | O que faz |
 |---|---|
-| **Controller** | Servlets mapeados em `/api/<recurso>/*`. Leem o id da URL (`getPathInfo`), convertem o corpo JSON para Model com Gson, chamam o Service e escrevem a resposta em JSON com o status HTTP. O `BaseServlet` guarda o que é comum aos três: `extrairId`, `lerJson`, `responder` e `responderErro`. |
+| **Filter** | `AutenticacaoFilter`, mapeado em `/api/*`. Libera `/api/login` e exige um token válido nas demais rotas. |
+| **Controller** | Servlets mapeados em `/api/<recurso>/*`. Leem o id da URL (`getPathInfo`), convertem o corpo JSON para Model com Gson, chamam o Service e escrevem a resposta em JSON com o status HTTP. O `LoginServlet` atende `/api/login`. O `BaseServlet` guarda o que é comum a eles: `extrairId`, `lerJson`, `responder` e `responderErro`. |
 | **Service** | Regras de negócio e validações. Quando uma regra é violada, lança `IllegalArgumentException` com a mensagem que vai para o cliente. |
 | **DAO** | Somente SQL com `PreparedStatement` e conversão de `ResultSet` para Model. O `MysqlDAO` é a classe base e usa o `MysqlSingleton`. |
 | **Model** | Classes simples com atributos, getters e setters: `Usuario`, `Habilidade` e `Troca`. |
 | **Config** | `MysqlSingleton`: mantém uma única conexão JDBC e executa SELECT, INSERT (devolvendo o id gerado), UPDATE e DELETE. |
+
+## Autenticação
+A API usa token JWT assinado com HMAC256. Primeiro o cliente faz o login e recebe o token. Depois envia o token no cabeçalho de todas as outras requisições:
+
+```
+Authorization: Bearer <token>
+```
+
+O token vale por 2 horas. Depois disso é preciso fazer o login de novo.
+
+As configurações vêm de variáveis de ambiente:
+
+| Variável | Padrão | Para que serve |
+|---|---|---|
+| `API_LOGIN` | `admin` | Login aceito pela API |
+| `API_SENHA` | `admin123` | Senha aceita pela API |
+| `JWT_SECRET` | `segredo-troca-api` | Segredo que assina o token |
+
+### POST /api/login
+
+Única rota que não exige token. Aceita somente POST.
+
+Requisição:
+```json
+{"login": "admin", "senha": "admin123"}
+```
+Resposta 200:
+```json
+{"token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."}
+```
+Login ou senha errados - 401:
+```json
+{"erro": "Login ou senha invalidos."}
+```
+Campos vazios - 400:
+```json
+{"erro": "Login e senha sao obrigatorios."}
+```
+JSON inválido - 400:
+```json
+{"erro": "JSON invalido."}
+```
+
+### Requisição sem token válido
+Sem o cabeçalho, com formato errado, token inválido ou expirado, a resposta é 401 e a requisição não chega aos servlets:
+```json
+{"erro": "Token ausente ou invalido."}
+```
 
 ## Respostas e erros
 - Todas as respostas usam `Content-Type: application/json;charset=UTF-8`.
@@ -135,10 +191,13 @@ A requisição passa pelas camadas nesta ordem: **Controller → Service → DAO
 | 201 Created | Cadastro com sucesso. Devolve o objeto criado com o `id` |
 | 204 No Content | Exclusão com sucesso, sem corpo |
 | 400 Bad Request | JSON inválido, id inválido na URL, campo obrigatório faltando ou regra de negócio violada |
+| 401 Unauthorized | Token ausente ou inválido, ou login e senha errados |
 | 404 Not Found | O id informado na URL não existe |
 | 500 Internal Server Error | Erro inesperado, como falha de conexão com o banco |
 
 ## Endpoints
+
+Todos os endpoints abaixo exigem o cabeçalho `Authorization: Bearer <token>` e respondem 401 sem um token válido.
 
 ### Habilidades
 
@@ -363,12 +422,18 @@ Resposta 200:
 **DELETE /api/trocas/4** - 204, sem corpo.
 
 ## Exemplos com curl
+Faça o login e copie o valor do campo `token`:
 ```
-curl http://localhost:8080/api/usuarios
+curl -X POST http://localhost:8080/api/login -H "Content-Type: application/json" -d "{\"login\": \"admin\", \"senha\": \"admin123\"}"
+```
 
-curl -X POST http://localhost:8080/api/habilidades -H "Content-Type: application/json" -d "{\"nome\": \"Musica\"}"
+Nos comandos abaixo, troque `SEU_TOKEN` pelo token copiado:
+```
+curl http://localhost:8080/api/usuarios -H "Authorization: Bearer SEU_TOKEN"
 
-curl -X PUT http://localhost:8080/api/usuarios/3 -H "Content-Type: application/json" -d "{\"nome\": \"Pedro Santos\", \"email\": \"pedro.santos@email.com\"}"
+curl -X POST http://localhost:8080/api/habilidades -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" -d "{\"nome\": \"Musica\"}"
 
-curl -X DELETE http://localhost:8080/api/trocas/3
+curl -X PUT http://localhost:8080/api/usuarios/3 -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" -d "{\"nome\": \"Pedro Santos\", \"email\": \"pedro.santos@email.com\"}"
+
+curl -X DELETE http://localhost:8080/api/trocas/3 -H "Authorization: Bearer SEU_TOKEN"
 ```

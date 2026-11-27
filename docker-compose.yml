@@ -21,6 +21,11 @@ services:
     image: tomcat:10.1-jdk21
     container_name: troca-sistema-api
 
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-segredo-troca-api}
+      API_LOGIN: ${API_LOGIN:-admin}
+      API_SENHA: ${API_SENHA:-admin123}
+
     ports:
       - "8080:8080"
 
@@ -36,6 +41,8 @@ services:
 
     environment:
       API_URL: http://api:8080/api
+      API_LOGIN: ${API_LOGIN:-admin}
+      API_SENHA: ${API_SENHA:-admin123}
 
     ports:
       - "8081:8080"

@@ -29,6 +29,20 @@ tela JSP -> Servlet -> Service -> DAO -> API -> MySQL
 
 O `mvc` não acessa o banco diretamente. O endereço da API é lido da variável de ambiente `API_URL` (padrão `http://localhost:8080/api`).
 
+## Login e token
+
+A API só responde a quem apresenta um token JWT. O token é obtido em `POST /api/login` com login e senha, vale por 2 horas e é enviado no cabeçalho `Authorization: Bearer <token>`. Sem ele, a resposta é 401.
+
+O `mvc` faz esse login sozinho na primeira chamada, guarda o token em memória e, se a API responder 401, faz o login de novo e repete a requisição. As telas não pedem senha.
+
+| Variável | Padrão | Usada por |
+|---|---|---|
+| `API_LOGIN` | `admin` | api e mvc |
+| `API_SENHA` | `admin123` | api e mvc |
+| `JWT_SECRET` | `segredo-troca-api` | api |
+
+Para usar outros valores, defina as variáveis de ambiente antes de rodar `docker compose up -d`.
+
 ## Estrutura de pastas
 
 ```
@@ -43,13 +57,14 @@ TrocaConhecimentosSistema/
 │       ├── config/       # conexão com o MySQL
 │       ├── controller/   # Servlets que recebem e devolvem JSON
 │       ├── dao/          # comandos SQL
-│       ├── model/        # Usuario, Habilidade e Troca
-│       └── service/      # regras de negócio
+│       ├── filter/       # exige o token nas rotas da API
+│       ├── model/        # Usuario, Habilidade, Troca e Login
+│       └── service/      # regras de negócio, login e token
 └── mvc/
     ├── pom.xml
     └── src/main/
         ├── java/br/com/mvc/
-        │   ├── config/       # endereço da API
+        │   ├── config/       # endereço e login da API
         │   ├── controller/   # Servlets das telas
         │   ├── dao/          # chamadas à API
         │   ├── model/        # Usuario, Habilidade e Troca
